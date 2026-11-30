@@ -79,7 +79,7 @@ const lvOf=s=>{let k=0;LV.forEach((l,i)=>{if((s||0)>=l[0])k=i});return k};
 const shuffle=a=>{const b=[...a];for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]]}return b};
 const norm=s=>String(s).toLowerCase().replace(/\s+/g,"");
 const uniq=a=>[...new Map(a.map(w=>[w.en,w])).values()];
-const CAP_ON=false,DAILY=250,MAST=3; // CAP_ON：每日積分上限開關（false=關閉；改成 true 即恢復 DAILY 分上限）
+const CAP_ON=false,DAILY=250,MAST=5; // CAP_ON：每日積分上限開關（false=關閉；改成 true 即恢復 DAILY 分上限）
 const mkey=w=>norm(w.en).replace(/[^a-z0-9]/g,"_")||"_";
 const cntM=(m,w)=>(m&&m[mkey(w)])||0;
 const isM=(m,w)=>cntM(m,w)>=MAST;
@@ -278,7 +278,7 @@ function Quiz({words,scoped,m,practice,wrongList,capped,gToday,sel,stat,picker,o
     <button className="mode" onClick={()=>start("fill")}><b>✏️ 填空</b><span>給中文與頭尾字母，輸入完整單字（答對每題 +3 分）</span></button>
     <button className="mode" onClick={onBattle} style={{borderColor:"var(--pk)"}}><b>⚔️ 雙人對戰</b><span>和同學用房號連線，同時搶答 10 題比高下</span></button>
     <button className="mode" onClick={onSelf} style={{borderColor:"var(--gn)"}}><b>🌱 自我提升區</b><span>不計分的練習，可選題型，也能複習已精熟的單字</span></button></div>
-    <p className="note" style={{textAlign:"center",lineHeight:1.7}}>每回 10 題，不會重複。英選中、中選英答對 +2 分，填空答對 +3 分，十題全對再 +5 分。<br/>答錯 −1 分（最低 0 分），不確定可以按「我不知道」，不扣分。<br/>同一個單字在測驗中累計答對 3 次就算「精熟」，之後不再出題、不再加分。{CAP_ON&&<span><br/>每天最多獲得 {DAILY} 分。</span>}</p></div>;
+    <p className="note" style={{textAlign:"center",lineHeight:1.7}}>每回 10 題，不會重複。英選中、中選英答對 +2 分，填空答對 +3 分，十題全對再 +5 分。<br/>答錯 −1 分（最低 0 分），不確定可以按「我不知道」，不扣分。<br/>同一個單字在測驗中累計答對 {MAST} 次就算「精熟」，之後不再出題、不再加分。{CAP_ON&&<span><br/>每天最多獲得 {DAILY} 分。</span>}</p></div>;
   const n=qs.length,q=qs[k],w=q.w,scoring=kind==="score"||kind==="sprint";
   const reveal=(ok,ans,skip)=>{const perfect=kind==="score"&&n===10&&k===9&&ok&&log.every(x=>x.ok);
     const info=onAnswer({w,ok,skip:!!skip,mode,kind,bonus:perfect})||{d:0};
@@ -417,7 +417,7 @@ function Teach({words,save,flash,players,reload}){
     {(()=>{const all=uniq(words),ms_=all.filter(w=>isM(dp.m,w)).length,lrn=all.filter(w=>!isM(dp.m,w)&&cntM(dp.m,w)>0).length,sets_=[...new Set(words.map(w=>w.set||"未分類"))],wl=(dp.wrong||[]).map(e=>words.find(w=>w.en===e)||{en:e,zh:""}),h=dp.history||[];
       return <div>
       <div className="stats" style={{marginTop:10}}><div className="stat"><b>{dp.score||0}</b>積分</div><div className="stat"><b>{dp.quizzes||0}</b>計分測驗次數</div><div className="stat"><b>{ms_}/{all.length}</b>已精熟單字</div><div className="stat"><b>{fmt(lastT(dp))}</b>最近作答</div></div>
-      <p className="note" style={{margin:"8px 0 0"}}>學習中（答對 1–2 次）：{lrn} 個；尚未開始：{all.length-ms_-lrn} 個</p>
+      <p className="note" style={{margin:"8px 0 0"}}>學習中（答對 1–{MAST-1} 次）：{lrn} 個；尚未開始：{all.length-ms_-lrn} 個</p>
       <div className="box" style={{marginTop:10}}><b>各單元精熟狀況</b>{sets_.map(t=>{const ws=uniq(words.filter(w=>(w.set||"未分類")===t));return <div className="wr" key={t}><span>{t}</span><span><b>{ws.filter(w=>isM(dp.m,w)).length}</b> / {ws.length}</span></div>})}</div>
       <div className="box"><b>📕 目前錯題區（{wl.length}）</b>{wl.length===0?<p className="note">目前沒有錯題。</p>:<div>{wl.map(w=><span className="tag" key={w.en}>{w.en}<small>{w.zh}</small></span>)}</div>}</div>
       {h.length===0?<div className="box"><b>📅 測驗紀錄</b><p className="note">還沒有測驗紀錄。</p></div>:<div><History hist={h} title="📅 測驗紀錄（最近 200 筆）"/><div className="row"><button className="btn ghost" onClick={()=>csv1(dp)}>⬇️ 下載這位學生的記錄 CSV</button></div></div>}</div>})()}
@@ -497,7 +497,7 @@ function App(){
     <nav><div>{tabs.map(([k,e,n])=><button key={k} className={tab===k?"on":""} onClick={()=>setTab(k)}><span>{e}</span>{n}</button>)}</div></nav>
     {help&&<div className="mask" onClick={()=>setHelp(false)}><div className="modal" onClick={e=>e.stopPropagation()}><h3 style={{marginTop:0}}>稱號說明</h3>
       {LV.map((l,i)=><div className="wr" key={i} style={i===L?{background:"var(--pk2)",borderRadius:12,padding:"9px 8px"}:null}><span>{l[2]} Lv.{i+1} {l[1]}</span><span className="note">{l[3]}</span></div>)}
-      <p className="note" style={{lineHeight:1.7}}>答對一題 +2 分（填空題 +3 分），十題全對再 +5 分；答錯 −1 分（最低 0 分），按「我不知道」不扣分。<br/>同一個單字累計答對 3 次就「精熟」，之後不再出題、不加分；範圍內的字都精熟後會進入複習模式（不計分）。{CAP_ON&&<span><br/>每天最多獲得 {DAILY} 分，達到上限請明天再來。</span>}</p><button className="btn big" onClick={()=>setHelp(false)}>知道了</button></div></div>}</div>;
+      <p className="note" style={{lineHeight:1.7}}>答對一題 +2 分（填空題 +3 分），十題全對再 +5 分；答錯 −1 分（最低 0 分），按「我不知道」不扣分。<br/>同一個單字累計答對 {MAST} 次就「精熟」，之後不再出題、不加分；範圍內的字都精熟後會進入複習模式（不計分）。{CAP_ON&&<span><br/>每天最多獲得 {DAILY} 分，達到上限請明天再來。</span>}</p><button className="btn big" onClick={()=>setHelp(false)}>知道了</button></div></div>}</div>;
   return <div>{body}{toast&&<div className="toast">{toast}</div>}</div>}
 ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
 </script></body></html>
