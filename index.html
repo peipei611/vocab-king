@@ -79,11 +79,12 @@ const lvOf=s=>{let k=0;LV.forEach((l,i)=>{if((s||0)>=l[0])k=i});return k};
 const shuffle=a=>{const b=[...a];for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]]}return b};
 const norm=s=>String(s).toLowerCase().replace(/\s+/g,"");
 const uniq=a=>[...new Map(a.map(w=>[w.en,w])).values()];
-const CAP_ON=false,DAILY=250,MAST=5; // CAP_ON：每日積分上限開關（false=關閉；改成 true 即恢復 DAILY 分上限）
+const CAP_ON=false,DAILY=250,MAST=5,RCAP=100,BTL={win:10,draw:6,lose:2},BMAX=10; // CAP_ON：每日積分上限開關（false=關閉；改成 true 即恢復 DAILY 分上限）
 const mkey=w=>norm(w.en).replace(/[^a-z0-9]/g,"_")||"_";
 const cntM=(m,w)=>(m&&m[mkey(w)])||0;
 const isM=(m,w)=>cntM(m,w)>=MAST;
 const dayKey=()=>{const d=new Date();return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate()};
+const dayRev=p=>p&&p.daily&&p.daily.day===dayKey()?(p.daily.r||0):0;
 const dayGain=p=>p&&p.daily&&p.daily.day===dayKey()?(p.daily.g||0):0;
 function speak(t){try{const s=window.speechSynthesis;s.cancel();const u=new SpeechSynthesisUtterance(t);u.lang="en-US";u.rate=.9;const vs=s.getVoices().filter(v=>/^en[-_]US/i.test(v.lang));u.voice=vs.find(v=>/Google US|Samantha|Aria|Jenny|Natural|Siri|Ava|Allison/i.test(v.name))||vs[0]||null;s.speak(u)}catch(e){}}
 
@@ -116,7 +117,7 @@ function MultiScope({sets,sel,setSel,wn,total,stat,u,battle,self,incl}){
   else if(self)line=<span>目前範圍共 {total} 個單字（未精熟 {u}、已精熟 {total-u}），這回會從 {incl?total:u} 個字中出題</span>;
   else if(wrongOnly)line=<span>📕 錯題練習：不加分、不扣分，答對就移出錯題區</span>;
   else if(total===0)line=<span>目前範圍沒有單字</span>;
-  else if(u===0)line=<span>🌿 這個範圍的單字都精熟了，會進入複習模式（不加分、不扣分）</span>;
+  else if(u===0)line=<span>🌿 這個範圍的單字都精熟了，會進入複習模式（答對 +1 分，每天最多 {RCAP} 分，答錯不扣分）</span>;
   else if(u<10)line=<span style={{color:"var(--rd)",fontWeight:700}}>目前範圍共 {total} 個單字，未精熟只有 {u} 個（計分測驗至少需要 10 個，請多選幾個範圍）</span>;
   else line=<span>目前範圍共 {total} 個單字，其中未精熟 {u} 個 ✅</span>;
   return <div className="box" style={{padding:"10px 14px"}}><b>📚 {self?"練習範圍":"測驗範圍"}（可複選）</b>
@@ -194,7 +195,7 @@ function Battle({me,uid,isT,words,qScoped,qpicker,capped,bcode,setBcode,onFinish
       <button className="btn big" disabled={busy||capped||words.length<4} onClick={create}>{busy?"處理中…":"建立房間"}</button></div>
     <div className="box"><b>🚪 加入房間</b><input type="text" inputMode="numeric" maxLength={4} value={jc} onChange={e=>setJc(e.target.value.replace(/\D/g,""))} onKeyDown={e=>{if(e.key==="Enter")join()}} placeholder="輸入同學給你的 4 位數房號"/>
       <button className="btn big" disabled={busy||capped||jc.length!==4} onClick={join}>{busy?"處理中…":"加入對戰"}</button></div>
-    <div className="box"><b>📖 對戰規則</b><p className="note" style={{lineHeight:1.8}}>兩人同時作答相同的 10 題，每題限時 15 秒。<br/>答對 +10 分，最先答對的人再 +5 分。<br/>結束後比總分：勝 +5、平手 +3、敗 +1 個積分。<br/>為避免互刷：每人每天最多 5 場計分，和同一位同學每天最多 2 場計分。{CAP_ON?"對戰得分也計入每天 "+DAILY+" 分的上限，":""}對戰不會倒扣、也不累計精熟。</p></div></div>;
+    <div className="box"><b>📖 對戰規則</b><p className="note" style={{lineHeight:1.8}}>兩人同時作答相同的 10 題，每題限時 15 秒。<br/>答對 +10 分，最先答對的人再 +5 分。<br/>結束後比總分：勝 +{BTL.win}、平手 +{BTL.draw}、敗 +{BTL.lose} 個積分。<br/>為避免互刷：每人每天最多 {BMAX} 場計分，和同一位同學每天最多 2 場計分。{CAP_ON?"對戰得分也計入每天 "+DAILY+" 分的上限，":""}對戰不會倒扣、也不累計精熟。</p></div></div>;
   if(room===null)return <div className="empty"><div className="big">🐣</div><b>連線中…</b></div>;
   if(room===false)return <Empty icon="🚪" t="房間已不存在" s="房間可能被建立者取消，或已過期"><button className="btn" onClick={()=>setBcode(null)}>回到對戰首頁</button></Empty>;
   if(room.status==="waiting")return <div><div className="box" style={{textAlign:"center"}}><div className="note">你的房號</div><div className="code">{bcode}</div>
@@ -236,8 +237,8 @@ function Cards({words,teacher,goTeach,picker}){
   <div className="row"><button className="btn" onClick={()=>speak(w.en)}>🔊 單字發音</button><button className="btn" onClick={()=>speak(w.ex)}>🔊 播放例句</button></div>
   <div className="row"><button className="btn ghost" onClick={()=>go(-1)}>◀ 上一個</button><button className="btn ghost" onClick={()=>go(1)}>下一個 ▶</button></div></div>}
 
-const KB={self:"🌱 自我提升：不加分、不扣分、不累計精熟",review:"🌿 複習模式：不加分、不扣分",practice:"📕 錯題練習：不加分、不扣分，答對就移出錯題區",sprint:"🏁 最後衝刺：只剩少數未精熟的單字，沒有全對獎勵"};
-function Quiz({words,scoped,m,practice,wrongList,capped,gToday,sel,stat,picker,onAnswer,onDone,onBattle,onSelf,onBack,self,incl,setIncl,auto}){
+const KB={self:"🌱 自我提升：不加分、不扣分、不累計精熟",review:"🌿 複習模式：答對 +1 分、答錯不扣分",practice:"📕 錯題練習：不加分、不扣分，答對就移出錯題區",sprint:"🏁 最後衝刺：只剩少數未精熟的單字，沒有全對獎勵"};
+function Quiz({words,scoped,m,practice,wrongList,capped,gToday,rToday,sel,stat,picker,onAnswer,onDone,onBattle,onSelf,onBack,self,incl,setIncl,auto}){
   const [mode,setMode]=useState(null),[kind,setKind]=useState(""),[qs,setQs]=useState([]),[k,setK]=useState(0),[res,setRes]=useState(null),[txt,setTxt]=useState(""),[log,setLog]=useState([]),[msg,setMsg]=useState("");
   const plan=mo=>{const okW=w=>mo!=="fill"||w.en.length>=3;
     if(self){const pool=uniq(scoped).filter(okW).filter(w=>incl||!isM(m,w));
@@ -278,7 +279,7 @@ function Quiz({words,scoped,m,practice,wrongList,capped,gToday,sel,stat,picker,o
     <button className="mode" onClick={()=>start("fill")}><b>✏️ 填空</b><span>給中文與頭尾字母，輸入完整單字（答對每題 +3 分）</span></button>
     <button className="mode" onClick={onBattle} style={{borderColor:"var(--pk)"}}><b>⚔️ 雙人對戰</b><span>和同學用房號連線，同時搶答 10 題比高下</span></button>
     <button className="mode" onClick={onSelf} style={{borderColor:"var(--gn)"}}><b>🌱 自我提升區</b><span>不計分的練習，可選題型，也能複習已精熟的單字</span></button></div>
-    <p className="note" style={{textAlign:"center",lineHeight:1.7}}>每回 10 題，不會重複。英選中、中選英答對 +2 分，填空答對 +3 分，十題全對再 +5 分。<br/>答錯 −1 分（最低 0 分），不確定可以按「我不知道」，不扣分。<br/>同一個單字在測驗中累計答對 {MAST} 次就算「精熟」，之後不再出題、不再加分。{CAP_ON&&<span><br/>每天最多獲得 {DAILY} 分。</span>}</p></div>;
+    <p className="note" style={{textAlign:"center",lineHeight:1.7}}>每回 10 題，不會重複。英選中、中選英答對 +2 分，填空答對 +3 分，十題全對再 +5 分。<br/>答錯 −1 分（最低 0 分），不確定可以按「我不知道」，不扣分。<br/>同一個單字在測驗中累計答對 {MAST} 次就算「精熟」，之後不再出題、不再加分。<br/>範圍內的字都精熟時會進入複習模式：答對 +1 分、答錯不扣分，每天最多 {RCAP} 分。{CAP_ON&&<span><br/>每天最多獲得 {DAILY} 分。</span>}</p></div>;
   const n=qs.length,q=qs[k],w=q.w,scoring=kind==="score"||kind==="sprint";
   const reveal=(ok,ans,skip)=>{const perfect=kind==="score"&&n===10&&k===9&&ok&&log.every(x=>x.ok);
     const info=onAnswer({w,ok,skip:!!skip,mode,kind,bonus:perfect})||{d:0};
@@ -290,7 +291,7 @@ function Quiz({words,scoped,m,practice,wrongList,capped,gToday,sel,stat,picker,o
     else{setLog(nl);setK(k+1);setRes(null);setTxt("")}};
   const mid=w.en.slice(1,-1);
   const idk=!res&&<button className="btn ghost big" style={{marginTop:2}} onClick={()=>reveal(false,null,true)}>🤔 我不知道（不扣分）</button>;
-  return <div>{KB[kind]&&<div className="note" style={{textAlign:"center",marginBottom:4}}>{KB[kind]}</div>}<div className="cnt">第 {k+1} / {n} 題</div><div className="prog"><div style={{width:(k+(res?1:0))/n*100+"%"}}/></div>
+  return <div>{KB[kind]&&<div className="note" style={{textAlign:"center",marginBottom:4}}>{KB[kind]}{kind==="review"?"（今天還可拿 "+Math.max(0,RCAP-rToday)+" 分）":""}</div>}<div className="cnt">第 {k+1} / {n} 題</div><div className="prog"><div style={{width:(k+(res?1:0))/n*100+"%"}}/></div>
   {mode==="en2zh"&&<div className="q">{w.en}</div>}
   {mode!=="en2zh"&&<div className="q" style={{fontSize:30}}>{w.zh}</div>}
   {mode==="fill"?<div>
@@ -299,7 +300,7 @@ function Quiz({words,scoped,m,practice,wrongList,capped,gToday,sel,stat,picker,o
     <button className="btn big" disabled={!txt.trim()} onClick={()=>reveal(norm(txt)===norm(w.en),w.en)}>確認答案</button><div style={{height:10}}/>{idk}</div>}
   </div>:<div style={{marginTop:14}}>{q.opts.map(o=>{const t=mode==="en2zh"?o.zh:o.en;const good=o.en===w.en;const chosen=res&&res.ans===o.en;
     return <button key={o.en} className={"opt"+(res&&good?" ok":"")+(chosen&&!good?" no":"")} disabled={!!res} onClick={()=>reveal(good,o.en)}>{t}</button>})}{idk}</div>}
-  {res&&<div><div className={"fb "+(res.ok?"ok":"no")}>{res.ok?<span>✅ 答對了！{scoring&&res.d>0?"+"+res.d+" 分":""}{res.bonus?"（含十題全對獎勵 +5）":""}{res.mc?"　精熟 "+res.mc+"/"+MAST:""}{res.newM?" 🎓 這個字精熟了，之後不再出題！":""}</span>
+  {res&&<div><div className={"fb "+(res.ok?"ok":"no")}>{res.ok?<span>✅ 答對了！{(scoring||kind==="review")&&res.d>0?"+"+res.d+" 分":""}{kind==="review"&&res.d===0?"（今天的複習加分已達 "+RCAP+" 分上限）":""}{res.bonus?"（含十題全對獎勵 +5）":""}{res.mc?"　精熟 "+res.mc+"/"+MAST:""}{res.newM?" 🎓 這個字精熟了，之後不再出題！":""}</span>
     :res.skip?<span>🤔 沒關係，這題不扣分，已放進錯題區。答案：{w.en}　{w.zh}</span>
     :<span>❌ 答錯了{res.d<0?"，−1 分":""}，正確答案：{mode==="en2zh"?w.zh:w.en}{mode==="fill"&&<span>（{w.en}）</span>}</span>}</div>
     {res.capHit&&<div className="fb ok">🎊 今天的積分已達 {DAILY} 分上限，這回就到這裡，明天再來玩！</div>}
@@ -311,7 +312,7 @@ function History({hist,title}){
   if(!hist.length)return null;
   const days=[];[...hist].sort((a,b)=>b.t-a.t).forEach(h=>{const d=new Date(h.t),k=(d.getMonth()+1)+"月"+d.getDate()+"日";let g=days.find(x=>x.k===k&&x.y===d.getFullYear());if(!g){g={k,y:d.getFullYear(),list:[]};days.push(g)}g.list.push(h)});
   const hm=t=>{const d=new Date(t);return String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")};
-  const gs=h=>h.kind==="review"||h.kind==="practice"||h.kind==="self"?"不計分":(h.gain>0?"+":h.gain<0?"−":"+")+Math.abs(h.gain);
+  const gs=h=>(h.kind==="review"&&!h.gain)||h.kind==="practice"||h.kind==="self"?"不計分":(h.gain>0?"+":h.gain<0?"−":"+")+Math.abs(h.gain);
   return <div className="box" style={{marginTop:14}}><b>{title||"📅 我的測驗紀錄"}</b><p className="note" style={{margin:"4px 0 0"}}>共玩了 {hist.length} 次，最高 {Math.max(...hist.map(h=>h.correct))} 題答對</p>
   {days.map(g=><div key={g.y+g.k}><div className="dayh"><span>{g.k}</span><span className="note">玩了 {g.list.length} 次</span></div>
     {g.list.map(h=><div className="wr" key={h.t}><span>{hm(h.t)}　{MODE[h.mode]||h.mode}{KIND[h.kind]?"・"+KIND[h.kind]:""}{h.scope?<small className="note">　{h.scope}</small>:null}</span><span><b>{h.correct}</b> / {h.total} 題　<span style={{color:h.gain<0&&h.kind!=="review"?"var(--rd)":"var(--pk)",fontWeight:900}}>{gs(h)}</span></span></div>)}</div>)}</div>}
@@ -320,7 +321,7 @@ function Result({r,hist,retry,goCard}){
   if(!r)return <div><History hist={hist}/><div className="row"><button className="btn ghost" onClick={goCard}>🃏 返回單字卡</button></div></div>;
   const pct=Math.round(r.correct/r.total*100),sc=r.kind==="score"||r.kind==="sprint";
   return <div><div className="box" style={{textAlign:"center"}}><div style={{fontSize:56}}>{pct===100?"🏆":pct>=60?"🎉":"💪"}</div>
-    <b>{sc?"本回 "+(r.gain>=0?"+":"−")+Math.abs(r.gain)+" 分":r.kind==="review"?"複習完成（不計分）":r.kind==="self"?"自我提升完成（不計分）":"錯題練習完成（不計分）"}</b>
+    <b>{sc?"本回 "+(r.gain>=0?"+":"−")+Math.abs(r.gain)+" 分":r.kind==="review"?(r.gain>0?"複習完成 +"+r.gain+" 分":"複習完成（本回沒有加分）"):r.kind==="self"?"自我提升完成（不計分）":"錯題練習完成（不計分）"}</b>
     {r.bonus>0&&<div className="note">含十題全對獎勵 +5 分</div>}{r.pen>0&&<div className="note">答錯扣分 −{r.pen} 分</div>}{r.kind==="sprint"&&<div className="note">最後衝刺：未精熟的單字不足 10 個</div>}</div>
   {r.capped&&<div className="fb ok">🎊 今天的積分已達 {DAILY} 分上限，這回提前結束。明天再來玩！</div>}
   <div className="stats"><div className="stat"><b>{r.total}</b>總題數</div><div className="stat"><b style={{color:"var(--gn)"}}>{r.correct}</b>答對</div><div className="stat"><b style={{color:"var(--rd)"}}>{r.total-r.correct}</b>答錯</div><div className="stat"><b>{pct}%</b>正確率</div></div>
@@ -379,7 +380,7 @@ function Teach({words,save,flash,players,reload}){
   const KL={self:"自我提升",review:"複習",practice:"錯題練習",sprint:"最後衝刺"};
   const csv1=p=>{const q=x=>'"'+String(x).replace(/"/g,'""')+'"';
     const lines=[...(p.history||[])].sort((a,b)=>b.t-a.t).map(h=>{const d=new Date(h.t),pad=n=>String(n).padStart(2,"0");
-      return [d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate()),pad(d.getHours())+":"+pad(d.getMinutes()),MODE[h.mode]||h.mode,KL[h.kind]||"計分",q(h.scope||""),h.correct,h.total,KL[h.kind]&&h.kind!=="sprint"?"不計分":h.gain].join(",")});
+      return [d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate()),pad(d.getHours())+":"+pad(d.getMinutes()),MODE[h.mode]||h.mode,KL[h.kind]||"計分",q(h.scope||""),h.correct,h.total,KL[h.kind]&&h.kind!=="sprint"&&!(h.kind==="review"&&h.gain>0)?"不計分":h.gain].join(",")});
     const t="日期,時間,題型,類別,範圍,答對,總題數,得分\n"+lines.join("\n");const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+t],{type:"text/csv"}));a.download="座號"+p.seat+"_"+p.name+"_測驗記錄_"+new Date().toISOString().slice(0,10)+".csv";a.click()};
   const reset=async()=>{try{const db=firebase.firestore(),b=db.batch();st.forEach(p=>b.update(db.collection("players").doc(p.id),{score:0}));await b.commit();setRc(false);flash("已將全班積分歸零");reload()}catch(e){flash("歸零失敗："+(e.code||""))}};
   const one=async p=>{try{await firebase.firestore().collection("players").doc(p.id).update({score:0});flash(p.seat+" 號已歸零");reload()}catch(e){flash("歸零失敗："+(e.code||""))}};
@@ -443,12 +444,13 @@ function App(){
   const answer=info=>{
     if(teacher||!me)return {d:0};
     const p=P.current||me,day=dayKey(),g0=dayGain(p),ws=new Set(p.wrong||[]),scoring=info.kind==="score"||info.kind==="sprint";
-    let sc=p.score||0,m={...(p.m||{})},g=g0,d=0,mc,newM=false;
+    let sc=p.score||0,m={...(p.m||{})},g=g0,d=0,mc,newM=false,rv=dayRev(p);
     if(info.ok)ws.delete(info.w.en);else ws.add(info.w.en);
     if(scoring&&info.ok){const add=(info.mode==="fill"?3:2)+(info.bonus?5:0),ga=CAP_ON?Math.max(0,Math.min(add,DAILY-g0)):add,key=mkey(info.w),pc=m[key]||0,c=Math.min(MAST,pc+1);
       sc+=ga;g+=ga;d=ga;m[key]=c;mc=c;newM=pc<MAST&&c>=MAST}
     else if(scoring&&!info.skip&&sc>0){sc-=1;d=-1}
-    const np={...p,score:sc,m,wrong:[...ws],daily:{day,g},updated:Date.now()};
+    if(info.kind==="review"&&info.ok&&rv<RCAP){sc+=1;g+=1;rv+=1;d=1}
+    const np={...p,score:sc,m,wrong:[...ws],daily:{day,g,r:rv},updated:Date.now()};
     P.current=np;
     wr(()=>pdoc().update({score:np.score,m:np.m,wrong:np.wrong,daily:np.daily,updated:np.updated}));
     return {d,mc,newM,bonus:!!info.bonus,capHit:CAP_ON&&scoring&&g>=DAILY};
@@ -458,11 +460,11 @@ function App(){
     P.current={...p,history:h,quizzes:q};wr(()=>pdoc().update({history:h,quizzes:q,updated:Date.now()}))}};
   const finishBattle=info=>{if(teacher||!me)return;
     const p=P.current||me,day=dayKey(),b=p.battle&&p.battle.day===day?p.battle:{day,n:0,pairs:{}},pc=(b.pairs&&b.pairs[info.opp])||0,g0=dayGain(p);
-    const capped=b.n>=5||pc>=2||(CAP_ON&&g0>=DAILY),raw=capped?0:(info.res==="win"?5:info.res==="draw"?3:1),gain=CAP_ON?Math.max(0,Math.min(raw,DAILY-g0)):raw;
+    const capped=b.n>=BMAX||pc>=2||(CAP_ON&&g0>=DAILY),raw=capped?0:BTL[info.res]||0,gain=CAP_ON?Math.max(0,Math.min(raw,DAILY-g0)):raw;
     const nb={day,n:b.n+(capped?0:1),pairs:{...(b.pairs||{}),[info.opp]:pc+(capped?0:1)},last:{id:info.id,gain,capped}};
     const ws=new Set(p.wrong||[]);info.rights.forEach(e=>ws.delete(e));info.wrongs.forEach(e=>ws.add(e));
     const h=[...(p.history||[]),{t:Date.now(),mode:"battle",correct:info.correct,total:10,gain,scope:("對戰 "+info.oppName).slice(0,40)}].slice(-200);
-    const np={...p,score:(p.score||0)+gain,battle:nb,wrong:[...ws],history:h,daily:{day,g:g0+gain},updated:Date.now()};
+    const np={...p,score:(p.score||0)+gain,battle:nb,wrong:[...ws],history:h,daily:{day,g:g0+gain,r:dayRev(p)},updated:Date.now()};
     P.current=np;wr(()=>pdoc().update({score:np.score,battle:nb,wrong:np.wrong,history:h,daily:np.daily,updated:np.updated}))};
   const L=lvOf(me?me.score:0);
   const wrongList=((me&&me.wrong)||[]).map(e=>words.find(w=>w.en===e)).filter(Boolean);
@@ -489,7 +491,7 @@ function App(){
       <div style={{textAlign:"right"}}><span className="pts">⭐ {me.score||0}</span><div><button className="chip" onClick={()=>firebase.auth().signOut()}>登出</button></div></div></header>
     {tab==="card"&&<Cards words={scoped} picker={picker} teacher={teacher} goTeach={()=>setTab("teach")}/>}
     {tab==="quiz"&&(bt?<Battle me={me} uid={u.uid} isT={teacher} words={words} qScoped={qScoped} qpicker={bpicker} capped={capped} bcode={bcode} setBcode={setBcode} onFinish={finishBattle} onExit={()=>{setBt(false)}} flash={flash}/>
-      :<Quiz key={(auto?auto.t:0)+(sp?"s":"")} words={words} scoped={qScoped} m={mm} practice={practice} wrongList={wrongList} capped={capped} gToday={gToday} sel={qv} stat={stat} picker={sp?spicker:qpicker} self={sp} incl={incl} setIncl={setIncl} onBack={()=>setSp(false)} onSelf={()=>setSp(true)} onAnswer={answer} auto={auto&&auto.m} onBattle={()=>{setSp(false);setBt(true)}} onDone={r=>{setAuto(null);done(r)}}/>)}
+      :<Quiz key={(auto?auto.t:0)+(sp?"s":"")} words={words} scoped={qScoped} m={mm} practice={practice} wrongList={wrongList} capped={capped} gToday={gToday} rToday={dayRev(me)} sel={qv} stat={stat} picker={sp?spicker:qpicker} self={sp} incl={incl} setIncl={setIncl} onBack={()=>setSp(false)} onSelf={()=>setSp(true)} onAnswer={answer} auto={auto&&auto.m} onBattle={()=>{setSp(false);setBt(true)}} onDone={r=>{setAuto(null);done(r)}}/>)}
     {tab==="wrong"&&<Wrong list={wrongList} go={t=>{if(t==="quiz")setQsel(["__wrong"]);else setSel("__wrong");setTab(t)}}/>}
     {tab==="result"&&<Result r={res} hist={me.history||[]} retry={()=>{setBt(false);setSp(res.kind==="self");setAuto({m:res.mode,t:Date.now()});setTab("quiz")}} goCard={()=>setTab("card")}/>}
     {tab==="board"&&<Board players={players.filter(p=>p.seat)} meId={u.uid} ts={pts} onRefresh={loadPlayers}/>}
@@ -497,7 +499,7 @@ function App(){
     <nav><div>{tabs.map(([k,e,n])=><button key={k} className={tab===k?"on":""} onClick={()=>setTab(k)}><span>{e}</span>{n}</button>)}</div></nav>
     {help&&<div className="mask" onClick={()=>setHelp(false)}><div className="modal" onClick={e=>e.stopPropagation()}><h3 style={{marginTop:0}}>稱號說明</h3>
       {LV.map((l,i)=><div className="wr" key={i} style={i===L?{background:"var(--pk2)",borderRadius:12,padding:"9px 8px"}:null}><span>{l[2]} Lv.{i+1} {l[1]}</span><span className="note">{l[3]}</span></div>)}
-      <p className="note" style={{lineHeight:1.7}}>答對一題 +2 分（填空題 +3 分），十題全對再 +5 分；答錯 −1 分（最低 0 分），按「我不知道」不扣分。<br/>同一個單字累計答對 {MAST} 次就「精熟」，之後不再出題、不加分；範圍內的字都精熟後會進入複習模式（不計分）。{CAP_ON&&<span><br/>每天最多獲得 {DAILY} 分，達到上限請明天再來。</span>}</p><button className="btn big" onClick={()=>setHelp(false)}>知道了</button></div></div>}</div>;
+      <p className="note" style={{lineHeight:1.7}}>答對一題 +2 分（填空題 +3 分），十題全對再 +5 分；答錯 −1 分（最低 0 分），按「我不知道」不扣分。<br/>同一個單字累計答對 {MAST} 次就「精熟」，之後不再出題、不加分；範圍內的字都精熟後會進入複習模式：答對 +1 分、答錯不扣分，每天最多 {RCAP} 分。{CAP_ON&&<span><br/>每天最多獲得 {DAILY} 分，達到上限請明天再來。</span>}</p><button className="btn big" onClick={()=>setHelp(false)}>知道了</button></div></div>}</div>;
   return <div>{body}{toast&&<div className="toast">{toast}</div>}</div>}
 ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
 </script></body></html>
