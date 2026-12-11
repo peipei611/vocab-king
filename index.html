@@ -57,6 +57,7 @@ nav button span{display:block;font-size:22px}nav button.on{color:var(--pk);font-
 .ani{border:3px solid var(--ln);background:var(--card);color:var(--ink);border-radius:18px;padding:8px 0;font:inherit;cursor:pointer}.ani span{font-size:34px;display:block}.ani small{font-size:12px}.ani.on{border-color:var(--pk);background:var(--pk2)}
 .note{color:var(--sub);font-size:13px}.up{display:block;text-align:center;border:3px dashed var(--pk);border-radius:22px;padding:22px;cursor:pointer;color:var(--pk);font-weight:700}
 .tag{display:inline-flex;align-items:center;gap:6px;background:var(--pk2);border-radius:14px;padding:6px 10px;margin:4px 4px 0 0}.tag button{border:0;background:none;color:var(--rd);cursor:pointer;font-size:16px}
+.prevtag{display:inline-block;margin-top:6px;background:var(--pk2);color:var(--sub);border-radius:12px;padding:3px 10px;font-size:13px;font-weight:700}
 .warn{background:var(--rd2);border-radius:16px;padding:10px 14px;margin-bottom:10px;font-weight:700}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:90px;background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:99px;z-index:20;font-weight:700}
 .tbl{width:100%;border-collapse:collapse;font-size:14px}.tbl td,.tbl th{border-bottom:2px dashed var(--ln);padding:5px 6px;text-align:left}textarea{width:100%;min-height:130px;border:3px solid var(--ln);border-radius:16px;background:var(--card);color:var(--ink);font:inherit;font-size:14px;padding:10px}@media print{header,nav,.noprint{display:none!important}}
@@ -87,6 +88,9 @@ const CAP_ON=false,DAILY=250,MAST=5,RCAP=100,BTL={win:10,draw:6,lose:2},BMAX=10;
 const mkey=w=>norm(w.en).replace(/[^a-z0-9]/g,"_")||"_";
 const cntM=(m,w)=>(m&&m[mkey(w)])||0;
 const isM=(m,w)=>cntM(m,w)>=MAST;
+const skl=k=>{if(!k.includes("｜"))return k;const i=k.indexOf("｜");return "📦 "+(k.slice(0,i)||"未分期")+"・"+k.slice(i+1)};
+const dlJson=(name,obj)=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(obj,null,1)],{type:"application/json"}));a.download=name;a.click()};
+const today=()=>new Date().toISOString().slice(0,10);
 const dayKey=()=>{const d=new Date();return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate()};
 const dayRev=p=>p&&p.daily&&p.daily.day===dayKey()?(p.daily.r||0):0;
 const dayGain=p=>p&&p.daily&&p.daily.day===dayKey()?(p.daily.g||0):0;
@@ -111,8 +115,8 @@ function Setup({init,onSave,onCancel}){
   {onCancel&&<p><button className="btn ghost sm" onClick={onCancel}>取消</button></p>}{init&&<ChangePw/>}
   <p className="note">帳號會綁定你目前登入的帳號（Google 信箱）與這台裝置；換手機或電腦時，用同一個帳號登入即可。</p></div>}
 
-function ScopeSel({sets,sel,setSel,wn}){return <div className="box" style={{padding:"10px 14px"}}><label>📚 單字範圍　<select value={sel} onChange={e=>setSel(e.target.value)}><option value="*">全部</option>{sets.map(t=><option key={t} value={t}>{t}</option>)}{wn>0&&<option value="__wrong">📕 錯題區（{wn}）</option>}</select></label></div>}
-function MultiScope({sets,sel,setSel,wn,total,stat,u,battle,self,incl}){
+function ScopeSel({sets,old,sel,setSel,wn}){return <div className="box" style={{padding:"10px 14px"}}><label>📚 單字範圍　<select value={sel} onChange={e=>setSel(e.target.value)}><option value="*">全部（本期）</option>{sets.map(t=><option key={t} value={t}>{t}</option>)}{old&&old.length>0&&<optgroup label="📦 往期單字（不計分練習）">{old.map(t=><option key={t} value={t}>{skl(t)}</option>)}</optgroup>}{wn>0&&<option value="__wrong">📕 錯題區（{wn}）</option>}</select></label></div>}
+function MultiScope({sets,sel,setSel,wn,total,stat,u,battle,self,incl,allLabel}){
   const tog=t=>{if(t==="__wrong")setSel(sel.includes(t)?[]:["__wrong"]);else{const b=sel.filter(x=>x!=="__wrong");setSel(b.includes(t)?b.filter(x=>x!==t):[...b,t])}};
   const lab=t=>{const s=stat&&stat[t];return s?(s.u===0?"　✓":"　未精熟 "+s.u+"/"+s.t):""};
   const wrongOnly=sel.length===1&&sel[0]==="__wrong";
@@ -125,8 +129,8 @@ function MultiScope({sets,sel,setSel,wn,total,stat,u,battle,self,incl}){
   else if(u<10)line=<span style={{color:"var(--rd)",fontWeight:700}}>目前範圍共 {total} 個單字，未精熟只有 {u} 個（計分測驗至少需要 10 個，請多選幾個範圍）</span>;
   else line=<span>目前範圍共 {total} 個單字，其中未精熟 {u} 個 ✅</span>;
   return <div className="box" style={{padding:"10px 14px"}}><b>📚 {self?"練習範圍":"測驗範圍"}（可複選）</b>
-    <div className="chips"><button className={"cb"+(sel.length===0?" on":"")} onClick={()=>setSel([])}>{sel.length===0?"✓ ":""}全部{lab("__all")}</button>
-    {sets.map(t=><button key={t} className={"cb"+(sel.includes(t)?" on":"")} onClick={()=>tog(t)}>{sel.includes(t)?"✓ ":""}{t}{lab(t)}</button>)}
+    <div className="chips"><button className={"cb"+(sel.length===0?" on":"")} onClick={()=>setSel([])}>{sel.length===0?"✓ ":""}{allLabel||"全部"}{lab("__all")}</button>
+    {sets.map(t=><button key={t} className={"cb"+(sel.includes(t)?" on":"")} onClick={()=>tog(t)}>{sel.includes(t)?"✓ ":""}{skl(t)}{lab(t)}</button>)}
     {wn>0&&<button className={"cb"+(sel.includes("__wrong")?" on":"")} onClick={()=>tog("__wrong")}>{sel.includes("__wrong")?"✓ ":""}📕 錯題區（{wn}）</button>}</div>
     <p className="note" style={{margin:"8px 0 0"}}>{line}</p></div>}
 const ms=t=>t&&t.toMillis?t.toMillis():0;
@@ -236,7 +240,7 @@ function Cards({words,teacher,goTeach,picker}){
   const go=d=>{setF(false);setI((k+d+words.length)%words.length)};
   return <div>{picker}<div className="cnt">{k+1} / {words.length}</div>
   <div className={"card"+(f?" fl":"")} onClick={()=>setF(!f)}><div className="in">
-    <div className="face"><div className="en">{w.en}</div><div className="kk">{w.kk}</div><div className="zh">{w.pos&&<span className="pos">{w.pos}</span>}{w.zh}</div><small>點一下卡片看例句</small></div>
+    <div className="face"><div className="en">{w.en}</div><div className="kk">{w.kk}</div><div className="zh">{w.pos&&<span className="pos">{w.pos}</span>}{w.zh}</div>{w.prev&&<div><span className="prevtag">📌 {w.prev} 出現過</span></div>}<small>點一下卡片看例句</small></div>
     <div className="face back"><div className="ex">{w.ex}</div><div className="exz">{w.exzh}</div></div></div></div>
   <div className="row"><button className="btn" onClick={()=>speak(w.en)}>🔊 單字發音</button><button className="btn" onClick={()=>speak(w.ex)}>🔊 播放例句</button></div>
   <div className="row"><button className="btn ghost" onClick={()=>go(-1)}>◀ 上一個</button><button className="btn ghost" onClick={()=>go(1)}>下一個 ▶</button></div></div>}
@@ -298,6 +302,7 @@ function Quiz({words,scoped,m,practice,wrongList,capped,gToday,rToday,sel,stat,p
   return <div>{KB[kind]&&<div className="note" style={{textAlign:"center",marginBottom:4}}>{KB[kind]}{kind==="review"?"（今天還可拿 "+Math.max(0,RCAP-rToday)+" 分）":""}</div>}<div className="cnt">第 {k+1} / {n} 題</div><div className="prog"><div style={{width:(k+(res?1:0))/n*100+"%"}}/></div>
   {mode==="en2zh"&&<div className="q">{w.en}</div>}
   {mode!=="en2zh"&&<div className="q" style={{fontSize:30}}>{w.zh}</div>}
+  {w.prev&&<div style={{textAlign:"center"}}><span className="prevtag">📌 {w.prev} 出現過</span></div>}
   {mode==="fill"?<div>
     <div className="hint">{w.en[0]}{[...mid].map((c,i)=>c===" "?" ":"＿")}{w.en.slice(-1)}</div>
     {!res&&<div><input type="text" autoCapitalize="none" autoComplete="off" value={txt} onChange={e=>setTxt(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"&&txt.trim())reveal(norm(txt)===norm(w.en),w.en)}} placeholder="輸入完整單字"/>
@@ -333,12 +338,18 @@ function Result({r,hist,retry,goCard}){
   <div className="box" style={{marginTop:12}}><b>答錯的單字</b>{r.wrong.length===0?<p className="note">全部答對，太強了！</p>:r.wrong.map((w,i)=><div className="wr" key={i}><span><b>{w.en}</b> <small className="note">{w.kk}</small></span><span>{w.zh}</span></div>)}</div>
   <p className="note" style={{textAlign:"center"}}>答錯的單字已放進「錯題區」，下次答對就會自動移除。</p><div className="row"><button className="btn" onClick={retry}>🔁 重新測驗</button><button className="btn ghost" onClick={goCard}>🃏 返回單字卡</button></div><History hist={hist}/></div>}
 
-function Board({players,meId,ts,onRefresh}){
+function Board({players,meId,ts,onRefresh,cur}){
+  const [v,setV]=useState("cur");
   const hm=ts?String(new Date(ts).getHours()).padStart(2,"0")+":"+String(new Date(ts).getMinutes()).padStart(2,"0"):"";
   const bar=<div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:8,marginBottom:8}}><span className="note">{ts?"更新於 "+hm+"（每分鐘自動更新）":"載入中…"}</span><button className="btn ghost sm" onClick={onRefresh}>🔄 重新整理</button></div>;
   if(!ts)return <div>{bar}<div className="empty"><div className="big">🐣</div><b>載入中…</b></div></div>;
+  const pt=[...new Set(players.flatMap(p=>Object.keys(p.past||{})))].sort().reverse(),vv=v==="cur"||v==="all"||pt.includes(v)?v:"cur";
+  const sum=p=>Object.values(p.past||{}).reduce((a,x)=>a+(x.score||0),0);
+  const val=p=>vv==="cur"?(p.score||0):vv==="all"?(p.score||0)+sum(p):((p.past||{})[vv]||{}).score||0;
+  const list=players.filter(p=>vv==="cur"||vv==="all"||(p.past&&p.past[vv])).sort((a,b)=>val(b)-val(a));
+  const tabs=pt.length>0&&<div className="chips" style={{marginBottom:8}}><button className={"cb"+(vv==="cur"?" on":"")} onClick={()=>setV("cur")}>本期{cur?"（"+cur+"）":""}</button><button className={"cb"+(vv==="all"?" on":"")} onClick={()=>setV("all")}>累計</button>{pt.map(t=><button key={t} className={"cb"+(vv===t?" on":"")} onClick={()=>setV(t)}>{t}</button>)}</div>;
   if(!players.length)return <div>{bar}<Empty icon="🏆" t="排行榜還是空的" s="完成測驗拿到分數就會上榜"/></div>;
-  return <div>{bar}{players.map((p,i)=><div key={p.id} className={"rk"+(p.id===meId?" me":"")}><div className="n">{["🥇","🥈","🥉"][i]||i+1}</div><Av a={p.animal} score={p.score} size={42}/><div className="nm">{p.name}<small>Lv.{lvOf(p.score)+1} {LV[lvOf(p.score)][1]}</small></div><div className="sc">{p.score||0}</div></div>)}</div>}
+  return <div>{bar}{tabs}{list.map((p,i)=>{const sc=vv==="all"?p.score:val(p);return <div key={p.id} className={"rk"+(p.id===meId?" me":"")}><div className="n">{["🥇","🥈","🥉"][i]||i+1}</div><Av a={p.animal} score={sc} size={42}/><div className="nm">{p.name}<small>{vv==="cur"||vv==="all"?"Lv."+(lvOf(p.score)+1)+" "+LV[lvOf(p.score)][1]:((p.past||{})[vv].quizzes||0)+" 次測驗・精熟 "+(((p.past||{})[vv].mastered)==null?"—":(p.past||{})[vv].mastered)}</small></div><div className="sc">{val(p)}</div></div>})}</div>}
 
 function Login({flash}){
   const [a,setA]=useState(""),[p,setP]=useState(""),[b,setB]=useState(false);
@@ -348,11 +359,41 @@ function Login({flash}){
   <input type="password" value={p} onChange={e=>setP(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"&&a&&p)go()}} placeholder="密碼"/>
   <button className="btn big" disabled={!a||!p||b} onClick={go}>{b?"登入中…":"登入"}</button></div>}
 
-function Teach({words,save,flash,players,reload}){
-  const [txt,setTxt]=useState(""),[title,setTitle]=useState(""),[rc,setRc]=useState(false),[ds,setDs]=useState(""),[openS,setOpenS]=useState({}),[found,setFound]=useState([]),[bad,setBad]=useState(""),[clr,setClr]=useState(false),[acc,setAcc]=useState([]),[busy,setBusy]=useState(""),[pl,setPl]=useState(""),[pr,setPr]=useState(null),[pOut,setPOut]=useState([]),[det,setDet]=useState(null),[srt,setSrt]=useState("seat");
+function Teach({words,save,flash,players,reload,cur,curDoc}){
+  const [txt,setTxt]=useState(""),[title,setTitle]=useState(""),[rc,setRc]=useState(false),[ds,setDs]=useState(""),[openS,setOpenS]=useState({}),[found,setFound]=useState([]),[bad,setBad]=useState(""),[clr,setClr]=useState(false),[acc,setAcc]=useState([]),[busy,setBusy]=useState(""),[pl,setPl]=useState(""),[pr,setPr]=useState(null),[pOut,setPOut]=useState([]),[det,setDet]=useState(null),[srt,setSrt]=useState("seat"),[selM,setSelM]=useState({}),[mt,setMt]=useState(""),[mterm,setMterm]=useState(""),[nt,setNt]=useState({open:false,prev:"",name:"",txt:"",conf:""}),[view,setView]=useState("cur");
   const parse=()=>{try{const m=txt.match(/\[[\s\S]*\]/);const a=JSON.parse(m?m[0]:txt);const ok=a.filter(w=>w&&w.en&&w.zh).map(w=>({en:String(w.en).trim(),kk:w.kk||"",zh:w.zh,pos:w.pos||"",ex:w.ex||"",exzh:w.exzh||""}));if(!ok.length)throw 0;setFound(ok);setBad("")}catch(e){setBad("格式不對，請貼上 Claude 提供的完整單字資料（以 [ 開頭、以 ] 結尾）")}};
-  const kf=w=>norm(w.set||"")+"|"+norm(w.en);
-  const merge=()=>{const t=title.trim(),m=new Map(words.map(w=>[kf(w),w]));found.forEach(w=>m.set(kf({...w,set:t}),{...w,set:t}));save([...m.values()]);setFound([]);setTxt("");setTitle("")};
+  const tOf=w=>w.term||"",gk=w=>tOf(w)+"｜"+(w.set||"未分類");
+  const kf=w=>tOf(w)+"|"+norm(w.set||"")+"|"+norm(w.en);
+  const merge=()=>{const t=title.trim(),m=new Map(words.map(w=>[kf(w),w]));found.forEach(w=>{const x={...w,set:t,...(cur?{term:cur}:{})};m.set(kf(x),x)});save([...m.values()]);setFound([]);setTxt("");setTitle("")};
+  const grp=[...new Map([...words].sort((a,b)=>tOf(b).localeCompare(tOf(a))).map(w=>[gk(w),{k:gk(w),term:tOf(w),set:w.set||"未分類"}])).values()];
+  const termList=[...new Set([...words.map(tOf),cur].filter(Boolean))].sort().reverse();
+  const chgTerm=(k,t)=>save(words.map(w=>gk(w)===k?{...w,term:t}:w));
+  const selKeys=Object.keys(selM).filter(k=>selM[k]),selWs=words.filter(w=>selKeys.includes(gk(w))),selU=new Set(selWs.map(w=>norm(w.en))).size;
+  const mtermV=mterm||((grp.find(g=>selKeys.includes(g.k))||{}).term)||"";
+  const doMerge=()=>{const T=mt.trim(),X=mtermV.trim();if(!T||!X||!selKeys.length)return;
+    const map=new Map();selWs.forEach(w=>{const k=norm(w.en),o=map.get(k);if(!o||(!o.ex&&w.ex))map.set(k,w)});
+    const merged=[...map.values()].map(w=>({...w,set:T,term:X}));
+    const rest=words.filter(w=>!selKeys.includes(gk(w))&&!(tOf(w)===X&&(w.set||"未分類")===T&&map.has(norm(w.en))));
+    save([...rest,...merged]);setSelM({});setMt("");setMterm("")};
+  const parseRes=t=>{const out={},bad=[],nrm=x=>{let q=String(x).trim();if(q.length===4&&q.startsWith("14"))q=q.slice(2);return String(+q).padStart(2,"0")};
+    t.split(/\r?\n/).forEach((ln,i)=>{ln=ln.trim();if(!ln||/^座號/.test(ln))return;
+      const m=ln.match(/^(\d{1,4})[\s,，]+(\d+)[\s,，]+(\d+)[\s,，]+(\d+)$/);
+      if(m){out[nrm(m[1])]={score:+m[2],quizzes:+m[3],mastered:+m[4]};return}
+      const c=[];let b="",q=false;for(const ch of ln){if(ch==='"')q=!q;else if(ch===","&&!q){c.push(b);b=""}else b+=ch}c.push(b);
+      if(c.length>=5&&/^\d{1,4}$/.test(c[0].trim())&&[2,3,4].every(k=>/^\d+$/.test(c[k].trim()))){out[nrm(c[0])]={score:+c[2],quizzes:+c[3],mastered:+c[4]};return}
+      bad.push("第 "+(i+1)+" 行看不懂："+ln.slice(0,30))});
+    return {out,bad}};
+  const pres=nt.open?parseRes(nt.txt):{out:{},bad:[]};
+  const okNt=nt.open&&nt.prev.trim()&&nt.name.trim()&&nt.prev.trim()!==nt.name.trim()&&nt.conf.trim()===nt.name.trim()&&pres.bad.length===0;
+  const goTerm=async()=>{if(!okNt)return;const prev=nt.prev.trim(),nm=nt.name.trim();setBusy("處理中…");
+    try{const db=firebase.firestore(),sn=await db.collection("players").get(),docs=sn.docs.map(d=>({id:d.id,...d.data()}));
+      dlJson("開新期前備份_"+today()+".json",{cur:curDoc,items:words,players:docs});
+      const pw=uniq(words.filter(w=>tOf(w)===prev)),b=db.batch(),now=Date.now();let n=0;
+      docs.filter(p=>p.seat).forEach(p=>{const r=pres.out[p.seat],x=r||{score:p.score||0,quizzes:p.quizzes||0,mastered:pw.filter(w=>isM(p.m,w)).length};
+        b.update(db.collection("players").doc(p.id),{past:{...(p.past||{}),[prev]:{...x,at:now}},score:0,quizzes:0,m:{},wrong:[],history:[],daily:{},battle:{},updated:now});n++});
+      b.update(db.collection("vocab").doc("list"),{items:words.map(w=>w.term?w:{...w,term:prev}),cur:nm});
+      await b.commit();setNt({open:false,prev:"",name:"",txt:"",conf:""});flash("已開啟新的一期 "+nm+"，"+n+" 位學生已歸零，"+prev+" 成績已存檔");reload()}
+    catch(e){flash("開啟新期別失敗："+(e.code||e.message||""))}setBusy("")};
   const make=async()=>{setBusy("建立中…");const sec=firebase.apps.find(a=>a.name==="sec")||firebase.initializeApp(CFG,"sec");const out=[];
     for(let n=1;n<=34;n++){const q=String(n).padStart(2,"0"),id="14"+q,pw=String(Math.floor(100000+Math.random()*900000));
       try{await sec.auth().createUserWithEmailAndPassword(id+"@vocab.app",pw);out.push({q,id,pw})}catch(e){out.push({q,id,pw:e.code==="auth/email-already-in-use"?"（已建立過）":"失敗："+(e.code||"")})}
@@ -379,7 +420,12 @@ function Teach({words,save,flash,players,reload}){
   const lastT=p=>{const h=p.history||[];return h.length?Math.max(...h.map(x=>x.t||0)):0};
   const fmt=t=>{if(!t)return "—";const d=new Date(t);return (d.getMonth()+1)+"/"+d.getDate()+" "+String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")};
   const rows=srt==="new"?[...st].sort((a,b)=>lastT(b)-lastT(a)):srt==="old"?[...st].sort((a,b)=>lastT(a)-lastT(b)):st;
-  const mcnt=p=>Object.values(p.m||{}).filter(v=>v>=MAST).length;
+  const curWs=uniq(words.filter(w=>tOf(w)===cur)),mcur=p=>curWs.filter(w=>isM(p.m,w)).length;
+  const termsAll=[...new Set(players.flatMap(p=>Object.keys(p.past||{})))].sort().reverse(),vw=view==="cur"||view==="all"||termsAll.includes(view)?view:"cur";
+  const val=p=>{const ps=Object.values(p.past||{});
+    if(vw==="cur")return {s:p.score||0,q:p.quizzes||0,m:mcur(p)};
+    if(vw==="all")return {s:(p.score||0)+ps.reduce((a,x)=>a+(x.score||0),0),q:(p.quizzes||0)+ps.reduce((a,x)=>a+(x.quizzes||0),0),m:"—"};
+    const x=(p.past||{})[vw];return x?{s:x.score||0,q:x.quizzes||0,m:x.mastered==null?"—":x.mastered}:{s:"—",q:"—",m:"—"}};
   const dp=det?players.find(x=>x.id===det):null;
   const KL={self:"自我提升",review:"複習",practice:"錯題練習",sprint:"最後衝刺"};
   const csv1=p=>{const q=x=>'"'+String(x).replace(/"/g,'""')+'"';
@@ -388,7 +434,7 @@ function Teach({words,save,flash,players,reload}){
     const t="日期,時間,題型,類別,範圍,答對,總題數,得分\n"+lines.join("\n");const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+t],{type:"text/csv"}));a.download="座號"+p.seat+"_"+p.name+"_測驗記錄_"+new Date().toISOString().slice(0,10)+".csv";a.click()};
   const reset=async()=>{try{const db=firebase.firestore(),b=db.batch();st.forEach(p=>b.update(db.collection("players").doc(p.id),{score:0}));await b.commit();setRc(false);flash("已將全班積分歸零");reload()}catch(e){flash("歸零失敗："+(e.code||""))}};
   const one=async p=>{try{await firebase.firestore().collection("players").doc(p.id).update({score:0});flash(p.seat+" 號已歸零");reload()}catch(e){flash("歸零失敗："+(e.code||""))}};
-  const csv=()=>{const q=x=>'"'+String(x).replace(/"/g,'""')+'"';const mc=p=>Object.values(p.m||{}).filter(v=>v>=MAST).length;const t="座號,名稱,積分,測驗次數,精熟字數,最近作答\n"+st.map(p=>[p.seat,q(p.name),p.score||0,p.quizzes||0,mc(p),q(fmt(lastT(p)))].join(",")).join("\n");const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+t],{type:"text/csv"}));a.download="積分_"+new Date().toISOString().slice(0,10)+".csv";a.click()};
+  const csv=()=>{const q=x=>'"'+String(x).replace(/"/g,'""')+'"',lab=vw==="cur"?cur:vw==="all"?"累計":vw;const t="座號,名稱,積分,測驗次數,精熟字數,最近作答,期別\n"+rows.map(p=>{const V=val(p);return [p.seat,q(p.name),V.s,V.q,V.m,q(vw==="cur"?fmt(lastT(p)):""),q(lab)].join(",")}).join("\n");const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+t],{type:"text/csv"}));a.download="積分_"+lab+"_"+today()+".csv";a.click()};
   return <div>
   <div className="box noprint"><b>匯入單字</b><p className="note">把 Claude 辨識教材圖片後給你的單字資料整段貼在這裡。</p>
     <input type="text" value={title} onChange={e=>setTitle(e.target.value)} placeholder="這份單字的標題，例如：英雜12月"/>
@@ -397,12 +443,28 @@ function Teach({words,save,flash,players,reload}){
     {bad&&<div className="warn">{bad}</div>}
     {found.length>0&&<div><b>可匯入 {found.length} 個</b><div>{found.map((w,i)=><span className="tag" key={i}>{w.en}<small>{w.zh}</small><button onClick={()=>setFound(found.filter((_,j)=>j!==i))}>×</button></span>)}</div>
     <div className="row"><button className="btn" disabled={!title.trim()} onClick={merge}>✅ 加入單字庫{!title.trim()?"（請先填標題）":""}</button></div></div>}</div>
+  <div className="box noprint"><b>📅 期別管理</b><p className="note">目前期別：<b>{cur||"（尚未設定）"}</b>{curDoc?"":"（還沒正式設定，按「開啟新的一期」後會固定下來）"}。匯入新單字時，預設放進目前期別；學生只會對目前期別的單字計分，往期單字只能在單字卡和自我提升區練習。</p>
+    <div className="row"><button className="btn ghost sm" onClick={()=>dlJson("單字庫備份_"+today()+".json",{cur:curDoc,items:words})}>⬇️ 下載單字庫備份</button><button className="btn ghost sm" onClick={()=>dlJson("學生資料備份_"+today()+".json",players)}>⬇️ 下載學生資料備份</button><button className="btn sm" onClick={()=>setNt({...nt,open:!nt.open,prev:nt.prev||curDoc})}>🆕 開啟新的一期</button></div>
+    {nt.open&&<div className="hd" style={{marginTop:8}}>
+      <p className="note" style={{lineHeight:1.7}}>按下確認後會一次完成：①把「上一期」每位學生的積分、測驗次數、精熟字數存成往期成績；②全班積分、等級、精熟進度、錯題區、測驗紀錄全部歸零（名稱與頭像保留）；③把目前期別切換成新的一期。<b>此動作無法復原</b>，系統會先自動下載備份檔。請選在學生沒有在使用的時間做，並請學生事後把 App 完全關掉重開。</p>
+      <input type="text" value={nt.prev} onChange={e=>setNt({...nt,prev:e.target.value})} placeholder="上一期名稱，例如 115-2"/>
+      <input type="text" value={nt.name} onChange={e=>setNt({...nt,name:e.target.value})} placeholder="新一期名稱，例如 115-3"/>
+      <textarea value={nt.txt} onChange={e=>setNt({...nt,txt:e.target.value})} placeholder={"（選填）上一期的最終成績，每行「座號 積分 測驗次數 精熟字數」，例如：\n01 3809 213 310\n02 4937 203 310\n也可以直接貼上積分 CSV。沒有貼到的同學，會用他們目前的數字當作上一期成績。"}/>
+      {nt.txt.trim()&&<p className="note">已讀到 {Object.keys(pres.out).length} 位同學的成績。</p>}
+      {pres.bad.length>0&&<div className="warn">{pres.bad.map((x,i)=><div key={i}>{x}</div>)}</div>}
+      <input type="text" value={nt.conf} onChange={e=>setNt({...nt,conf:e.target.value})} placeholder="確認：請再輸入一次新一期名稱"/>
+      <div className="row"><button className="btn" disabled={!okNt||!!busy} onClick={goTerm}>{busy||"確認開啟新的一期"}</button><button className="btn ghost" onClick={()=>setNt({open:false,prev:"",name:"",txt:"",conf:""})}>取消</button></div></div>}</div>
   <div className="box noprint"><b>目前單字庫（{words.length}）</b>
-    {words.length===0?<p className="note">尚無單字。</p>:[...new Set(words.map(w=>w.set||"未分類"))].map(t=>{const ws=words.filter(w=>(w.set||"未分類")===t),op=!!openS[t];return <div className="hd" key={t}>
+    {words.length===0?<p className="note">尚無單字。</p>:<div><p className="note" style={{margin:"4px 0"}}>可勾選多個單元合併成一份；右側下拉選單可以改這個單元的期別。</p>{grp.map(g=>{const ws=words.filter(w=>gk(w)===g.k),op=!!openS[g.k];return <div className="hd" key={g.k}>
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:8,flexWrap:"wrap"}}>
-        <button className="cb" onClick={()=>setOpenS({...openS,[t]:!op})}>{op?"▼":"▶"} 📚 {t}（{ws.length}）</button>
-        {ds===t?<button className="btn sm" onClick={()=>{save(words.filter(w=>(w.set||"未分類")!==t));setDs("")}}>確認刪除整份</button>:<button className="btn ghost sm" onClick={()=>setDs(t)}>刪除整份</button>}</div>
-      {op&&<div style={{marginTop:6}}>{ws.map(w=><span className="tag" key={w.en}>{w.en}<small>{w.zh}</small><button onClick={()=>save(words.filter(x=>x!==w))}>×</button></span>)}</div>}</div>})}
+        <span style={{display:"flex",alignItems:"center",gap:6}}><input type="checkbox" checked={!!selM[g.k]} onChange={e=>setSelM({...selM,[g.k]:e.target.checked})} style={{width:20,height:20}}/><button className="cb" onClick={()=>setOpenS({...openS,[g.k]:!op})}>{op?"▼":"▶"} 📚 {g.set}（{ws.length}）</button></span>
+        <span style={{display:"flex",gap:6,alignItems:"center"}}><select value={g.term} onChange={e=>chgTerm(g.k,e.target.value)}>{g.term===""&&<option value="">（未分期）</option>}{termList.map(t=><option key={t} value={t}>{t}{t===cur?"（目前）":""}</option>)}</select>
+        {ds===g.k?<button className="btn sm" onClick={()=>{save(words.filter(w=>gk(w)!==g.k));setDs("")}}>確認刪除整份</button>:<button className="btn ghost sm" onClick={()=>setDs(g.k)}>刪除整份</button>}</span></div>
+      {op&&<div style={{marginTop:6}}>{ws.map(w=><span className="tag" key={w.en}>{w.en}<small>{w.zh}</small><button onClick={()=>save(words.filter(x=>x!==w))}>×</button></span>)}</div>}</div>})}</div>}
+    {selKeys.length>0&&<div className="hd" style={{marginTop:8}}><b>合併 {selKeys.length} 個單元</b><p className="note">共 {selWs.length} 筆，相同單字只留一筆（優先保留有例句的），合併後約 {selU} 個單字。</p>
+      <input type="text" value={mt} onChange={e=>setMt(e.target.value)} placeholder="合併後的標題，例如：二段單字"/>
+      <input type="text" list="termlist" value={mtermV} onChange={e=>setMterm(e.target.value)} placeholder="期別，例如 115-2"/><datalist id="termlist">{termList.map(t=><option key={t} value={t}/>)}</datalist>
+      <div className="row"><button className="btn" disabled={!mt.trim()||!mtermV.trim()} onClick={doMerge}>合併</button><button className="btn ghost" onClick={()=>setSelM({})}>取消勾選</button></div></div>}
     {words.length>0&&<div className="row"><button className="btn ghost sm" onClick={()=>{if(clr){save([]);setClr(false)}else setClr(true)}}>{clr?"再按一次確認清空":"清空單字庫"}</button></div>}</div>
   <div className="box"><b>學生帳號（1401–1434）</b><p className="note noprint">按下後一次建立全班帳號與隨機密碼。密碼只會在這裡顯示一次，請立刻列印或截圖保存。已建立過的帳號不會被改動。</p>
     <div className="row noprint"><button className="btn" disabled={!!busy} onClick={make}>{busy||"建立全班帳號"}</button>{acc.length>0&&<button className="btn ghost" onClick={()=>window.print()}>🖨️ 列印</button>}</div>
@@ -414,37 +476,38 @@ function Teach({words,save,flash,players,reload}){
     {pr&&pr.er.length>0&&<div className="warn">{pr.er.map((x,i)=><div key={i}>{x}</div>)}</div>}
     {pr&&pr.er.length===0&&<p className="note">可建立 {pr.ok.length} 個帳號。{pr.miss.length>0?"清單沒有包含的座號："+pr.miss.join("、")+"。":"1–34 號都有了。"}</p>}
     {pOut.length>0&&<table className="tbl"><thead><tr><th>座號</th><th>帳號</th><th>結果</th></tr></thead><tbody>{pOut.map(a=><tr key={a.id}><td>{a.q}</td><td>{a.id}</td><td>{a.r}</td></tr>)}</tbody></table>}</div>
-  <div className="box noprint"><b>學生學習狀況</b><p className="note" style={{margin:"4px 0"}}>歸零只會清除積分，精熟紀錄會保留。</p>{st.length>0&&<div className="row"><button className="btn ghost sm" onClick={csv}>⬇️ 下載積分 CSV</button><button className="btn ghost sm" onClick={reload}>🔄 重新整理</button><button className="btn sm" onClick={()=>rc?reset():setRc(true)}>{rc?"確認：全班積分歸零":"全班積分歸零"}</button>{rc&&<button className="btn ghost sm" onClick={()=>setRc(false)}>取消</button>}</div>}{st.length===0?<p className="note">還沒有學生開始使用。</p>:<div>
-    <div style={{margin:"8px 0"}}>排序：<select value={srt} onChange={e=>setSrt(e.target.value)}><option value="seat">座號</option><option value="new">最近作答（新→舊）</option><option value="old">最久沒作答（舊→新）</option></select></div>
-    <div style={{overflowX:"auto"}}><table className="tbl"><thead><tr><th>座號</th><th>名稱</th><th>積分</th><th>測驗次數</th><th>精熟字數</th><th>最近作答</th><th></th></tr></thead><tbody>{rows.map(p=><tr key={p.id}><td>{p.seat}</td><td>{p.animal} {p.name}</td><td>{p.score||0}</td><td>{p.quizzes||0}</td><td>{mcnt(p)}</td><td>{fmt(lastT(p))}</td><td style={{whiteSpace:"nowrap"}}><button className="btn sm" onClick={()=>setDet(p.id)}>明細</button> <button className="btn ghost sm" onClick={()=>one(p)}>歸零</button></td></tr>)}</tbody></table></div></div>}</div>
+  <div className="box noprint"><b>學生學習狀況</b><p className="note" style={{margin:"4px 0"}}>預設顯示目前期別（{cur||"—"}）。每一期開始請用上方「開啟新的一期」；這裡的「歸零」只會清除積分，精熟紀錄會保留。</p>{st.length>0&&<div className="row"><button className="btn ghost sm" onClick={csv}>⬇️ 下載積分 CSV</button><button className="btn ghost sm" onClick={reload}>🔄 重新整理</button><button className="btn sm" onClick={()=>rc?reset():setRc(true)}>{rc?"確認：全班積分歸零":"全班積分歸零"}</button>{rc&&<button className="btn ghost sm" onClick={()=>setRc(false)}>取消</button>}</div>}{st.length===0?<p className="note">還沒有學生開始使用。</p>:<div>
+    <div style={{margin:"8px 0"}}>期別：<select value={vw} onChange={e=>setView(e.target.value)}><option value="cur">本期（{cur||"—"}）</option>{termsAll.map(t=><option key={t} value={t}>{t}</option>)}<option value="all">累計</option></select>　排序：<select value={srt} onChange={e=>setSrt(e.target.value)}><option value="seat">座號</option><option value="new">最近作答（新→舊）</option><option value="old">最久沒作答（舊→新）</option></select></div>
+    <div style={{overflowX:"auto"}}><table className="tbl"><thead><tr><th>座號</th><th>名稱</th><th>積分</th><th>測驗次數</th><th>精熟字數</th><th>最近作答</th><th></th></tr></thead><tbody>{rows.map(p=>{const V=val(p);return <tr key={p.id}><td>{p.seat}</td><td>{p.animal} {p.name}</td><td>{V.s}</td><td>{V.q}</td><td>{V.m}</td><td>{fmt(lastT(p))}</td><td style={{whiteSpace:"nowrap"}}><button className="btn sm" onClick={()=>setDet(p.id)}>明細</button> <button className="btn ghost sm" onClick={()=>one(p)}>歸零</button></td></tr>})}</tbody></table></div></div>}</div>
   {dp&&<div className="mask noprint" onClick={()=>setDet(null)}><div className="modal" style={{maxWidth:520}} onClick={e=>e.stopPropagation()}>
     <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:8}}><h3 style={{margin:0}}>{dp.animal} {dp.name}（{dp.seat} 號）</h3><button className="btn ghost sm" onClick={()=>setDet(null)}>關閉</button></div>
-    {(()=>{const all=uniq(words),ms_=all.filter(w=>isM(dp.m,w)).length,lrn=all.filter(w=>!isM(dp.m,w)&&cntM(dp.m,w)>0).length,sets_=[...new Set(words.map(w=>w.set||"未分類"))],wl=(dp.wrong||[]).map(e=>words.find(w=>w.en===e)||{en:e,zh:""}),h=dp.history||[];
+    {(()=>{const all=curWs,ms_=all.filter(w=>isM(dp.m,w)).length,lrn=all.filter(w=>!isM(dp.m,w)&&cntM(dp.m,w)>0).length,sets_=[...new Set(words.filter(w=>tOf(w)===cur).map(w=>w.set||"未分類"))],wl=(dp.wrong||[]).map(e=>words.find(w=>w.en===e)||{en:e,zh:""}),h=dp.history||[];
       return <div>
       <div className="stats" style={{marginTop:10}}><div className="stat"><b>{dp.score||0}</b>積分</div><div className="stat"><b>{dp.quizzes||0}</b>計分測驗次數</div><div className="stat"><b>{ms_}/{all.length}</b>已精熟單字</div><div className="stat"><b>{fmt(lastT(dp))}</b>最近作答</div></div>
       <p className="note" style={{margin:"8px 0 0"}}>學習中（答對 1–{MAST-1} 次）：{lrn} 個；尚未開始：{all.length-ms_-lrn} 個</p>
-      <div className="box" style={{marginTop:10}}><b>各單元精熟狀況</b>{sets_.map(t=>{const ws=uniq(words.filter(w=>(w.set||"未分類")===t));return <div className="wr" key={t}><span>{t}</span><span><b>{ws.filter(w=>isM(dp.m,w)).length}</b> / {ws.length}</span></div>})}</div>
+      <div className="box" style={{marginTop:10}}><b>各單元精熟狀況</b>{sets_.map(t=>{const ws=uniq(words.filter(w=>tOf(w)===cur&&(w.set||"未分類")===t));return <div className="wr" key={t}><span>{t}</span><span><b>{ws.filter(w=>isM(dp.m,w)).length}</b> / {ws.length}</span></div>})}</div>
+      {Object.keys(dp.past||{}).length>0&&<div className="box"><b>📦 往期成績</b>{Object.entries(dp.past).sort().reverse().map(([t,x])=><div className="wr" key={t}><span>{t}</span><span><b>{x.score||0}</b> 分・{x.quizzes||0} 次・精熟 {x.mastered==null?"—":x.mastered}</span></div>)}</div>}
       <div className="box"><b>📕 目前錯題區（{wl.length}）</b>{wl.length===0?<p className="note">目前沒有錯題。</p>:<div>{wl.map(w=><span className="tag" key={w.en}>{w.en}<small>{w.zh}</small></span>)}</div>}</div>
       {h.length===0?<div className="box"><b>📅 測驗紀錄</b><p className="note">還沒有測驗紀錄。</p></div>:<div><History hist={h} title="📅 測驗紀錄（最近 200 筆）"/><div className="row"><button className="btn ghost" onClick={()=>csv1(dp)}>⬇️ 下載這位學生的記錄 CSV</button></div></div>}</div>})()}
   </div></div>}</div>}
 
 function App(){
-  const [u,setU]=useState(undefined),[me,setMe]=useState(null),[ml,setMl]=useState(false),[words,setWords]=useState([]),[players,setPlayers]=useState([]),[pts,setPts]=useState(0);
+  const [u,setU]=useState(undefined),[me,setMe]=useState(null),[ml,setMl]=useState(false),[words,setWords]=useState([]),[players,setPlayers]=useState([]),[pts,setPts]=useState(0),[curDoc,setCurDoc]=useState("");
   const P=useRef(null);
-  const [tab,setTab]=useState("card"),[res,setRes]=useState(null),[help,setHelp]=useState(false),[edit,setEdit]=useState(false),[toast,setToast]=useState(""),[auto,setAuto]=useState(null),[sel,setSel]=useState("*"),[qsel,setQsel]=useState([]),[bt,setBt]=useState(false),[bcode,setBcode]=useState(null),[sp,setSp]=useState(false),[incl,setIncl]=useState(false);
+  const [tab,setTab]=useState("card"),[res,setRes]=useState(null),[help,setHelp]=useState(false),[edit,setEdit]=useState(false),[toast,setToast]=useState(""),[auto,setAuto]=useState(null),[sel,setSel]=useState("*"),[qsel,setQsel]=useState([]),[bt,setBt]=useState(false),[bcode,setBcode]=useState(null),[sp,setSp]=useState(false),[incl,setIncl]=useState(false),[ssel,setSsel]=useState([]);
   const teacher=!!u&&u.email===TEACHER;
   const flash=m=>{setToast(m);setTimeout(()=>setToast(""),2800)};
   useEffect(()=>firebase.auth().onAuthStateChanged(x=>{setU(x||null);setMl(false);setMe(null);setTab("card")}),[]);
   useEffect(()=>{if(!u)return;const db=firebase.firestore(),un=[],er=e=>flash("讀取失敗："+(e.code||""));
     if(teacher){setMe({name:"老師",animal:"🧑‍🏫",score:0});setMl(true)}else un.push(db.collection("players").doc(u.uid).onSnapshot(x=>{const d=x.exists?x.data():null;P.current=d;setMe(d);setMl(true)},er));
-    un.push(db.collection("vocab").doc("list").onSnapshot(x=>setWords(x.exists?(x.data().items||[]):[]),er));
+    un.push(db.collection("vocab").doc("list").onSnapshot(x=>{const d=x.exists?x.data():{};setWords(d.items||[]);setCurDoc(d.cur||"")},er));
     return()=>un.forEach(f=>f())},[u&&u.uid]);
   const loadPlayers=()=>firebase.firestore().collection("players").orderBy("score","desc").limit(100).get().then(q=>{setPlayers(q.docs.map(d=>({id:d.id,...d.data()})));setPts(Date.now())}).catch(e=>flash("讀取失敗："+(e.code||"")));
   useEffect(()=>{if(!u||(tab!=="board"&&tab!=="teach"))return;loadPlayers();const id=setInterval(()=>{if(!document.hidden)loadPlayers()},60000);return()=>clearInterval(id)},[tab,u&&u.uid]);
   const wr=async fn=>{try{await fn()}catch(e){flash("儲存失敗："+(e.code||"請稍後再試"))}};
   const pdoc=()=>firebase.firestore().collection("players").doc(u.uid);
   const saveMe=p=>wr(async()=>{await pdoc().set({score:0,...(me||{}),...p,seat:u.email.split("@")[0].slice(2)});setEdit(false)});
-  const saveWords=items=>wr(async()=>{await firebase.firestore().collection("vocab").doc("list").set({items});flash("已更新單字庫")});
+  const saveWords=items=>wr(async()=>{await firebase.firestore().collection("vocab").doc("list").set({items,...(curDoc?{cur:curDoc}:{})});flash("已更新單字庫")});
   const answer=info=>{
     if(teacher||!me)return {d:0};
     const p=P.current||me,day=dayKey(),g0=dayGain(p),ws=new Set(p.wrong||[]),scoring=info.kind==="score"||info.kind==="sprint";
@@ -459,7 +522,7 @@ function App(){
     wr(()=>pdoc().update({score:np.score,m:np.m,wrong:np.wrong,daily:np.daily,updated:np.updated}));
     return {d,mc,newM,bonus:!!info.bonus,capHit:CAP_ON&&scoring&&g>=DAILY};
   };
-  const done=r=>{setRes(r);setTab("result");if(!teacher){const p=P.current||me,sc=qsel.length?qsel.map(x=>x==="__wrong"?"錯題區":x).join("、"):"全部",
+  const done=r=>{setRes(r);setTab("result");if(!teacher){const p=P.current||me,sc=(r.kind==="self"?sv2:qsel).length?(r.kind==="self"?sv2:qsel).map(x=>x==="__wrong"?"錯題區":x.replace("｜","・")).join("、"):"全部",
       h=[...(p.history||[]),{t:Date.now(),mode:r.mode,...(r.kind&&r.kind!=="score"?{kind:r.kind}:{}),correct:r.correct,total:r.total,gain:r.gain,scope:sc.slice(0,40)}].slice(-200),q=(p.quizzes||0)+(r.kind==="self"?0:1);
     P.current={...p,history:h,quizzes:q};wr(()=>pdoc().update({history:h,quizzes:q,updated:Date.now()}))}};
   const finishBattle=info=>{if(teacher||!me)return;
@@ -471,19 +534,27 @@ function App(){
     const np={...p,score:(p.score||0)+gain,battle:nb,wrong:[...ws],history:h,daily:{day,g:g0+gain,r:dayRev(p)},updated:Date.now()};
     P.current=np;wr(()=>pdoc().update({score:np.score,battle:nb,wrong:np.wrong,history:h,daily:np.daily,updated:np.updated}))};
   const L=lvOf(me?me.score:0);
-  const wrongList=((me&&me.wrong)||[]).map(e=>words.find(w=>w.en===e)).filter(Boolean);
-  const sets=[...new Set(words.map(w=>w.set||"未分類"))];
-  const sv=sel==="__wrong"?(wrongList.length?sel:"*"):(sel==="*"||sets.includes(sel)?sel:"*");
-  const scoped=sv==="*"?uniq(words):sv==="__wrong"?wrongList:words.filter(w=>(w.set||"未分類")===sv);
-  const picker=<ScopeSel sets={sets} sel={sv} setSel={setSel} wn={wrongList.length}/>;
-  const qv=qsel.filter(x=>x==="__wrong"?wrongList.length>0:sets.includes(x));
-  const qScoped=qv.length===0?uniq(words):uniq([...qv.includes("__wrong")?wrongList:[],...words.filter(w=>qv.includes(w.set||"未分類"))]);
-  const mm=(me&&me.m)||{},allW=uniq(words),stat={__all:{t:allW.length,u:allW.filter(w=>!isM(mm,w)).length}};
-  sets.forEach(x=>{const ws=uniq(words.filter(w=>(w.set||"未分類")===x));stat[x]={t:ws.length,u:ws.filter(w=>!isM(mm,w)).length}});
-  const qU=qScoped.filter(w=>!isM(mm,w)).length,practice=qv.length===1&&qv[0]==="__wrong",gToday=dayGain(me),capped=CAP_ON&&!teacher&&gToday>=DAILY;
-  const qpicker=<MultiScope sets={sets} sel={qv} setSel={setQsel} wn={wrongList.length} total={qScoped.length} stat={stat} u={qU}/>;
-  const spicker=<MultiScope sets={sets} sel={qv} setSel={setQsel} wn={wrongList.length} total={qScoped.length} stat={stat} u={qU} self incl={incl}/>;
-  const bpicker=<MultiScope sets={sets} sel={qv} setSel={setQsel} wn={wrongList.length} total={qScoped.length} stat={stat} u={qU} battle/>;
+  const terms=[...new Set(words.map(w=>w.term).filter(Boolean))].sort(),cur=curDoc||terms[terms.length-1]||"";
+  const tOf=w=>w.term||"",skey=w=>tOf(w)===cur?(w.set||"未分類"):tOf(w)+"｜"+(w.set||"未分類");
+  const aw=words.filter(w=>tOf(w)!==cur).sort((a,b)=>tOf(b).localeCompare(tOf(a))),pm={};
+  aw.forEach(w=>{const k=norm(w.en);(pm[k]=pm[k]||new Set()).add(tOf(w))});
+  const cw=words.filter(w=>tOf(w)===cur).map(w=>pm[norm(w.en)]?{...w,prev:[...pm[norm(w.en)]].sort().join("、")}:w);
+  const aW=[...aw,...cw],wmap=new Map(aW.map(w=>[w.en,w]));
+  const wrongList=((me&&me.wrong)||[]).map(e=>wmap.get(e)).filter(Boolean);
+  const setsCur=[...new Set(cw.map(skey))],setsOld=[...new Set(aw.map(skey))];
+  const sv=sel==="__wrong"?(wrongList.length?sel:"*"):(sel==="*"||setsCur.includes(sel)||setsOld.includes(sel)?sel:"*");
+  const scoped=sv==="*"?uniq(cw):sv==="__wrong"?wrongList:aW.filter(w=>skey(w)===sv);
+  const picker=<ScopeSel sets={setsCur} old={setsOld} sel={sv} setSel={setSel} wn={wrongList.length}/>;
+  const qv=qsel.filter(x=>x==="__wrong"?wrongList.length>0:setsCur.includes(x));
+  const qScoped=qv.length===0?uniq(cw):uniq([...qv.includes("__wrong")?wrongList:[],...cw.filter(w=>qv.includes(skey(w)))]);
+  const sv2=ssel.filter(x=>x==="__wrong"?wrongList.length>0:(setsCur.includes(x)||setsOld.includes(x)));
+  const sScoped=sv2.length===0?uniq(aW):uniq([...sv2.includes("__wrong")?wrongList:[],...aW.filter(w=>sv2.includes(skey(w)))]);
+  const mm=(me&&me.m)||{},stOf=(arr,keys)=>{const o={__all:{t:uniq(arr).length,u:uniq(arr).filter(w=>!isM(mm,w)).length}};keys.forEach(x=>{const ws=uniq(arr.filter(w=>skey(w)===x));o[x]={t:ws.length,u:ws.filter(w=>!isM(mm,w)).length}});return o};
+  const stat=stOf(cw,setsCur),statS=stOf(aW,[...setsCur,...setsOld]);
+  const qU=qScoped.filter(w=>!isM(mm,w)).length,sU=sScoped.filter(w=>!isM(mm,w)).length,practice=qv.length===1&&qv[0]==="__wrong",gToday=dayGain(me),capped=CAP_ON&&!teacher&&gToday>=DAILY;
+  const qpicker=<MultiScope sets={setsCur} sel={qv} setSel={setQsel} wn={wrongList.length} total={qScoped.length} stat={stat} u={qU}/>;
+  const spicker=<MultiScope sets={[...setsCur,...setsOld]} sel={sv2} setSel={setSsel} wn={wrongList.length} total={sScoped.length} stat={statS} u={sU} self incl={incl} allLabel="全部（含往期）"/>;
+  const bpicker=<MultiScope sets={setsCur} sel={qv} setSel={setQsel} wn={wrongList.length} total={qScoped.length} stat={stat} u={qU} battle/>;
   const tabs=[["card","🃏","單字卡"],["quiz","📝","測驗"],["wrong","📕","錯題區"],["result","📊","結果"],["board","🏆","排行榜"],...(teacher?[["teach","👩‍🏫","教師"]]:[])];
   let body;
   if(u===undefined||(u&&!ml))body=<div className="empty" style={{paddingTop:120}}><div className="big">🐣</div><b>載入中…</b></div>;
@@ -493,17 +564,18 @@ function App(){
     <header><div className="who"><button style={{border:0,background:"none",padding:0,cursor:"pointer"}} onClick={()=>!teacher&&setEdit(true)} aria-label="編輯帳號"><Av a={me.animal} score={me.score} size={50}/></button>
       <div><b>{me.name}</b><div className="lv">Lv.{L+1} {LV[L][1]}</div><button className="chip" onClick={()=>setHelp(true)}>稱號說明</button></div></div>
       <div style={{textAlign:"right"}}><span className="pts">⭐ {me.score||0}</span><div><button className="chip" onClick={()=>firebase.auth().signOut()}>登出</button></div></div></header>
+    {tab==="card"&&me.past&&Object.keys(me.past).length>0&&<div className="box" style={{padding:"10px 14px"}}><b>📦 往期成績</b>{Object.entries(me.past).sort().reverse().map(([t,x])=><div className="wr" key={t}><span>{t}</span><span><b>⭐ {x.score||0}</b> 分・{x.quizzes||0} 次測驗・精熟 {x.mastered==null?"—":x.mastered} 字</span></div>)}</div>}
     {tab==="card"&&<Cards words={scoped} picker={picker} teacher={teacher} goTeach={()=>setTab("teach")}/>}
-    {tab==="quiz"&&(bt?<Battle me={me} uid={u.uid} isT={teacher} words={words} qScoped={qScoped} qpicker={bpicker} capped={capped} bcode={bcode} setBcode={setBcode} onFinish={finishBattle} onExit={()=>{setBt(false)}} flash={flash}/>
-      :<Quiz key={(auto?auto.t:0)+(sp?"s":"")} words={words} scoped={qScoped} m={mm} practice={practice} wrongList={wrongList} capped={capped} gToday={gToday} rToday={dayRev(me)} sel={qv} stat={stat} picker={sp?spicker:qpicker} self={sp} incl={incl} setIncl={setIncl} onBack={()=>setSp(false)} onSelf={()=>setSp(true)} onAnswer={answer} auto={auto&&auto.m} onBattle={()=>{setSp(false);setBt(true)}} onDone={r=>{setAuto(null);done(r)}}/>)}
+    {tab==="quiz"&&(bt?<Battle me={me} uid={u.uid} isT={teacher} words={cw} qScoped={qScoped} qpicker={bpicker} capped={capped} bcode={bcode} setBcode={setBcode} onFinish={finishBattle} onExit={()=>{setBt(false)}} flash={flash}/>
+      :<Quiz key={(auto?auto.t:0)+(sp?"s":"")} words={sp?aW:cw} scoped={sp?sScoped:qScoped} m={mm} practice={practice} wrongList={wrongList} capped={capped} gToday={gToday} rToday={dayRev(me)} sel={sp?sv2:qv} stat={sp?statS:stat} picker={sp?spicker:qpicker} self={sp} incl={incl} setIncl={setIncl} onBack={()=>setSp(false)} onSelf={()=>setSp(true)} onAnswer={answer} auto={auto&&auto.m} onBattle={()=>{setSp(false);setBt(true)}} onDone={r=>{setAuto(null);done(r)}}/>)}
     {tab==="wrong"&&<Wrong list={wrongList} go={t=>{if(t==="quiz")setQsel(["__wrong"]);else setSel("__wrong");setTab(t)}}/>}
     {tab==="result"&&<Result r={res} hist={me.history||[]} retry={()=>{setBt(false);setSp(res.kind==="self");setAuto({m:res.mode,t:Date.now()});setTab("quiz")}} goCard={()=>setTab("card")}/>}
-    {tab==="board"&&<Board players={players.filter(p=>p.seat)} meId={u.uid} ts={pts} onRefresh={loadPlayers}/>}
-    {tab==="teach"&&teacher&&<Teach words={words} save={saveWords} flash={flash} players={players} reload={loadPlayers}/>}
+    {tab==="board"&&<Board players={players.filter(p=>p.seat)} meId={u.uid} ts={pts} onRefresh={loadPlayers} cur={cur}/>}
+    {tab==="teach"&&teacher&&<Teach words={words} save={saveWords} flash={flash} players={players} reload={loadPlayers} cur={cur} curDoc={curDoc}/>}
     <nav><div>{tabs.map(([k,e,n])=><button key={k} className={tab===k?"on":""} onClick={()=>setTab(k)}><span>{e}</span>{n}</button>)}</div></nav>
     {help&&<div className="mask" onClick={()=>setHelp(false)}><div className="modal" onClick={e=>e.stopPropagation()}><h3 style={{marginTop:0}}>稱號說明</h3>
       {LV.map((l,i)=><div className="wr" key={i} style={i===L?{background:"var(--pk2)",borderRadius:12,padding:"9px 8px"}:null}><span>{l[2]} Lv.{i+1} {l[1]}</span><span className="note">{l[3]}</span></div>)}
-      <p className="note" style={{lineHeight:1.7}}>答對一題 +2 分（填空題 +3 分），十題全對再 +5 分；答錯 −1 分（最低 0 分），按「我不知道」不扣分。<br/>同一個單字累計答對 {MAST} 次就「精熟」，之後不再出題、不加分；範圍內的字都精熟後會進入複習模式：答對 +1 分、答錯不扣分，每天最多 {RCAP} 分。{CAP_ON&&<span><br/>每天最多獲得 {DAILY} 分，達到上限請明天再來。</span>}</p><button className="btn big" onClick={()=>setHelp(false)}>知道了</button></div></div>}</div>;
+      <p className="note" style={{lineHeight:1.7}}>答對一題 +2 分（填空題 +3 分），十題全對再 +5 分；答錯 −1 分（最低 0 分），按「我不知道」不扣分。<br/>同一個單字累計答對 {MAST} 次就「精熟」，之後不再出題、不加分；範圍內的字都精熟後會進入複習模式：答對 +1 分、答錯不扣分，每天最多 {RCAP} 分。{CAP_ON&&<span><br/>每天最多獲得 {DAILY} 分，達到上限請明天再來。</span>}<br/>每一期開始時，積分、等級和精熟進度會重新計算，往期成績會保留在「📦 往期成績」。往期單字可以在單字卡和「自我提升區」練習（不計分）。</p><button className="btn big" onClick={()=>setHelp(false)}>知道了</button></div></div>}</div>;
   return <div>{body}{toast&&<div className="toast">{toast}</div>}</div>}
 ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
 </script></body></html>
