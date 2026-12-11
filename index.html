@@ -349,7 +349,7 @@ function Board({players,meId,ts,onRefresh,cur}){
   const list=players.filter(p=>vv==="cur"||vv==="all"||(p.past&&p.past[vv])).sort((a,b)=>val(b)-val(a));
   const tabs=pt.length>0&&<div className="chips" style={{marginBottom:8}}><button className={"cb"+(vv==="cur"?" on":"")} onClick={()=>setV("cur")}>本期{cur?"（"+cur+"）":""}</button><button className={"cb"+(vv==="all"?" on":"")} onClick={()=>setV("all")}>累計</button>{pt.map(t=><button key={t} className={"cb"+(vv===t?" on":"")} onClick={()=>setV(t)}>{t}</button>)}</div>;
   if(!players.length)return <div>{bar}<Empty icon="🏆" t="排行榜還是空的" s="完成測驗拿到分數就會上榜"/></div>;
-  return <div>{bar}{tabs}{list.map((p,i)=>{const sc=vv==="all"?p.score:val(p);return <div key={p.id} className={"rk"+(p.id===meId?" me":"")}><div className="n">{["🥇","🥈","🥉"][i]||i+1}</div><Av a={p.animal} score={sc} size={42}/><div className="nm">{p.name}<small>{vv==="cur"||vv==="all"?"Lv."+(lvOf(p.score)+1)+" "+LV[lvOf(p.score)][1]:((p.past||{})[vv].quizzes||0)+" 次測驗・精熟 "+(((p.past||{})[vv].mastered)==null?"—":(p.past||{})[vv].mastered)}</small></div><div className="sc">{val(p)}</div></div>})}</div>}
+  return <div>{bar}{tabs}{list.map((p,i)=>{const sc=vv==="all"?p.score:val(p);return <div key={p.id} className={"rk"+(p.id===meId?" me":"")}><div className="n">{val(p)>0?(["🥇","🥈","🥉"][i]||i+1):"—"}</div><Av a={p.animal} score={sc} size={42}/><div className="nm">{p.name}<small>{vv==="cur"||vv==="all"?"Lv."+(lvOf(p.score)+1)+" "+LV[lvOf(p.score)][1]:((p.past||{})[vv].quizzes||0)+" 次測驗・精熟 "+(((p.past||{})[vv].mastered)==null?"—":(p.past||{})[vv].mastered)}</small></div><div className="sc">{val(p)}</div></div>})}</div>}
 
 function Login({flash}){
   const [a,setA]=useState(""),[p,setP]=useState(""),[b,setB]=useState(false);
