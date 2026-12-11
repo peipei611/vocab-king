@@ -79,7 +79,7 @@ const CFG={apiKey:"AIzaSyC6sNBox_bFjC9bYMlYQYQ2xT97hHpdhKc",authDomain:"vocab-ki
 const TEACHER="pfchenn611@gmail.com";
 firebase.initializeApp(CFG);
 const ANIMALS=[["🐶","小狗"],["🐱","小貓"],["🐰","兔兔"],["🐻","小熊"],["🐼","貓熊"],["🦊","狐狸"],["🐸","青蛙"],["🐥","小雞"],["🦁","獅子"],["🐯","老虎"]];
-const LV=[[0,"蛋殼見習生","🥚","100 分以下"],[100,"字母啃食怪","🔤","100–300"],[300,"單字大胃王","🍔","300–600"],[600,"詞彙美食家","🍰","600–1000"],[1000,"傳說級飼養員","🏆","1000–1500"],[1500,"至尊單字王","👑","1500 以上"]];
+const LV=[[0,"蛋殼見習生","🥚","300 分以下"],[300,"字母啃食怪","🔤","300–700"],[700,"單字大胃王","🍔","700–1200"],[1200,"詞彙美食家","🍰","1200–1800"],[1800,"傳說級飼養員","🏆","1800–2500"],[2500,"至尊單字王","👑","2500 以上"]];
 const lvOf=s=>{let k=0;LV.forEach((l,i)=>{if((s||0)>=l[0])k=i});return k};
 const shuffle=a=>{const b=[...a];for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]]}return b};
 const norm=s=>String(s).toLowerCase().replace(/\s+/g,"");
